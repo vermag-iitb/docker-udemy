@@ -34,8 +34,27 @@ I need an image here explaining the following:
     - `docker tag my-app vermagiitb/demo-node-app:v1`
     - `docker push vermagiitb/demo-node-app:v1`
 
-### Mutli-stage docker images
+### Multi-stage Docker images
+Build inside Docker to avoid installing TypeScript locally. The final image leaves out src/, 	sconfig.json and dev dependencies.
 
+1. Define a shared stage with `FROM node:24-alpine AS base`.
+    - `FROM base AS builder` -> compile the application.
+    - `FROM base AS runner` -> install production dependencies and run the app.
+    - `COPY --from=builder /home/app/dist ./dist` -> copy compiled files into the runner.
+2. Build from the repository root.
+    - `docker build -t ts-app-new ./TypeScript-APP` -> build the final stage.
+    - `docker build --target builder -t ts-builder ./TypeScript-APP` -> stop at the builder stage.
+    - See [TypeScript setup and troubleshooting](TypeScript-APP/typeScript-project.md).
+
+### Container security practices
+- never run the start command as container admin
+- always create users inside it, so that flow is not with root user
+- Commands: 
+    ```shell
+    RUN addgroup --system --gid 1001 nodejs
+    RUN adduser --system -uid 1001 nodejs
+    USER nodejs
+    ```
 
 ### Commands
 #### Information commands:
@@ -72,7 +91,7 @@ I need an image here explaining the following:
         - Other similar commands: `docker container remove` or `docker rm`
 #### Working with images
 1. run command
-    - Command: `docker run -itd <image-name> -p <HOST_PORT>:<IN_PORT>` or `docker run -itd <image-name> <cmd>`
+    - Command: `docker run -itd -p <HOST_PORT>:<CONTAINER_PORT> <image-name> -e <env_variable>` or `docker run -itd <image-name> <cmd>`
     - Purpose: to spin up a container using an existing image
     - where, 
         - `-i` -> interactively, without this the image will be pulled and standard input will be open
@@ -83,6 +102,9 @@ I need an image here explaining the following:
         - `-P` -> used when port is exposed inside image and then docker will automatic mapping to some port and not same port by default
         - `--rm` - remove container when the container is killed
         - `-d` - detached mode, such that terminal session is not blocked by the running app
+        - `-e` - to pass environment variables as needed inside the src scripts
+            - E.g., docker run -it -p 3000:3000 -e PORT=3000 my-ts-app
+        - `-envfile=./.env` - to define and pass all env variables from a .env file
     - `Note:` 
         - it uses entrypoint to connect the terminal to, e.g., if Cmd: /bin/bash, then the `-it` will connect to bash command line inside the container terminal. Infact we can directly run the command in that terminal directly
         - E.g., `docker run -it busybox ping google.com`
@@ -93,9 +115,10 @@ I need an image here explaining the following:
     - Command: `docker kill <container-name>`
     - Purpose: killing the container is not removing the data, it only shuts it down. However, container remove is to remove the container itself with all data.
 4. build command
-    - Command: `docker build -t 'image-name' <directory-as-per-Dockerfile>`
+    - Command: `docker build -t <image-name> -f <Dockerfile> <build-context>`
     - Purpose: to build image using the Dockerfile
     - `-t` - to give image name
+    - `-f` - specify the Dockerfile (optional for the default Dockerfile)
     - Layers above the changed layer will be cached and used, while below it will re-run
 5. push command
     - Command: `docker push <image-full-name-with-docker-image>`
